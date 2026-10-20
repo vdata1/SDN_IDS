@@ -9,7 +9,7 @@ from mininet.net import Mininet
 from mininet.node import OVSSwitch, RemoteController
 from mininet.log import setLogLevel, info
 
-from traffic import start_slowloris_attack, stop_slowloris_attack, validate_scenario
+from traffic import start_slowhttptest_attack, stop_slowhttptest_attack, validate_scenario
 from servers import SERVERS, TOPOLOGY_IPS, SERVER_TO_HOST, start_server, stop_server
 from metrics import collect_sample
 
@@ -43,7 +43,7 @@ def run_experiment(scenario_path):
     net = Mininet(switch=OVSSwitch, controller=RemoteController, autoSetMacs=True)
     victim_pid = None
     legit_pid = None
-    attack_pid = None
+    attack_pids = {}
 
     try:
         info("[*] Configuring network topology (2 attackers, 1 legit client, 3 victim servers)...\n")
@@ -61,15 +61,16 @@ def run_experiment(scenario_path):
         if loss > 0:
             info(f"[!] Warning: pingAll reported {loss}% loss before the experiment started\n")
 
-        attacker_name = scenario["attacker"]
+        attacker_field = scenario["attacker"]
+        attacker_names = attacker_field if isinstance(attacker_field, list) else [attacker_field]
         target_server = scenario["target_server"]
         victim_host_name = SERVER_TO_HOST[target_server]
 
-        h_attacker = hosts[attacker_name]
+        h_attackers = {name: hosts[name] for name in attacker_names}
         h_victim = hosts[victim_host_name]
         h_legit = hosts['h3']
 
-        info(f"[*] Attacker: {attacker_name} -> Target server: {target_server} ({victim_host_name})\n")
+        info(f"[*] Attackers: {attacker_names} -> Target server: {target_server} ({victim_host_name})\n")
 
         info(f"[*] Starting {target_server} victim service on {victim_host_name}...\n")
         victim_pid, target_port = start_server(h_victim, target_server)
@@ -79,8 +80,12 @@ def run_experiment(scenario_path):
         legit_pid = h_legit.cmd("pgrep -f 'ping -i 1'").strip().split('\n')[0]
 
         duration = scenario["duration"]
-        info(f"[*] Launching Slowloris attack from {attacker_name} (Duration: {duration}s)...\n")
-        attack_pid = start_slowloris_attack(h_attacker, h_victim.IP(), target_port, scenario)
+        for name, h_attacker in h_attackers.items():
+            info(f"[*] Launching slowhttptest attack from {name} (Duration: {duration}s)...\n")
+            attack_pids[name] = start_slowhttptest_attack(
+                h_attacker, h_victim.IP(), target_port, scenario,
+                log_prefix=os.path.join(output_dir, f"slowhttptest_attack_{name}")
+            )
 
         metrics_csv_path = os.path.join(output_dir, "metrics.csv")
         start_time = time.time()
@@ -105,7 +110,7 @@ def run_experiment(scenario_path):
 
         summary_data = {
             "scenario_id": scenario_id,
-            "attacker": attacker_name,
+            "attacker": attacker_names,
             "target_server": target_server,
             "status": "completed",
             "total_duration_s": duration,
@@ -119,8 +124,9 @@ def run_experiment(scenario_path):
     except Exception as e:
         print(f"[X] Experiment Error: {e}")
     finally:
-        if attack_pid:
-            stop_slowloris_attack(h_attacker, attack_pid)
+        for name, pid in attack_pids.items():
+            if pid:
+                stop_slowhttptest_attack(hosts[name], pid)
         if victim_pid:
             stop_server(h_victim, victim_pid, server_type=target_server)
         if legit_pid:

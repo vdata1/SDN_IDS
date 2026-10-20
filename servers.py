@@ -7,7 +7,7 @@ PYTHON_SERVER_SCRIPT = "/home/kali/httpserver.py"
 SERVERS = {
     "python": {
         "port": 8080,
-        "start_cmd": f"python3 {PYTHON_SERVER_SCRIPT} {{port}}",
+        "start_cmd": f"mkdir -p /tmp/py_empty_serve && cd /tmp/py_empty_serve && python3 {PYTHON_SERVER_SCRIPT} {{port}}",
         "pgrep_pattern": "httpserver.py",
     },
     "php": {
