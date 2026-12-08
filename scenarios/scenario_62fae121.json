@@ -1,8 +1,0 @@
-{
-  "id": "scenario_62fae121",
-  "num_connections": 500,
-  "header_interval": 18,
-  "attacker": "h1",
-  "target_server": "python",
-  "duration": 36
-}

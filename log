@@ -1,2 +1,0 @@
-nohup: ignoring input
-nohup: failed to run command '/home/kali/vulnerable-java-server/target/vulnerable-server-1.0-SNAPSHOT.jar': Permission denied

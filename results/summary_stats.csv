@@ -1,2 +1,0 @@
-runtime,num_connections,rounds_count,fail_pct_mean,fail_pct_std,timeout_pct_mean,timeout_pct_std,connect_error_pct_mean,connect_error_pct_std,connected_mean,connected_std
-java,6000,6,3.51,2.03,3.51,2.03,0.0,0.0,6000.0,0.0

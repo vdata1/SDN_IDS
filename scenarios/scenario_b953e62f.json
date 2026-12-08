@@ -1,8 +1,0 @@
-{
-  "id": "scenario_b953e62f",
-  "num_connections": 321,
-  "header_interval": 30,
-  "attacker": "h1",
-  "target_server": "php",
-  "duration": 47
-}

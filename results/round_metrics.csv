@@ -1,7 +1,0 @@
-runtime,num_connections,round_num,attempted,connected,closed_by_server,send_errors,connect_success_rate_pct,total_probes,total_failed,overall_failure_pct,timeout_count,timeout_pct,connect_error_count,connect_error_pct,other_fail_count,other_fail_pct,start_time,end_time
-java,6000,1,6002,6000,0,0,100.0,9000,537,5.97,537,5.97,0,0.0,0,0.0,2026-12-02 21:09:49 UTC,2026-12-02 21:11:25 UTC
-java,6000,1,6004,6000,0,0,99.9,9000,84,0.93,84,0.93,0,0.0,0,0.0,2026-12-02 21:13:36 UTC,2026-12-02 21:15:09 UTC
-java,6000,2,6002,6000,0,0,100.0,9000,320,3.56,320,3.56,0,0.0,0,0.0,2026-12-02 21:16:16 UTC,2026-12-02 21:17:50 UTC
-java,6000,1,6000,6000,0,0,100.0,9000,455,5.06,455,5.06,0,0.0,0,0.0,2026-12-02 23:46:04 UTC,2026-12-02 23:47:39 UTC
-java,6000,2,6000,6000,0,0,100.0,9000,116,1.29,116,1.29,0,0.0,0,0.0,2026-12-02 23:49:16 UTC,2026-12-02 23:50:49 UTC
-java,6000,3,6000,6000,0,0,100.0,9000,382,4.24,382,4.24,0,0.0,0,0.0,2026-12-02 23:51:56 UTC,2026-12-02 23:53:30 UTC

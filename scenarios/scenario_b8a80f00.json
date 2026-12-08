@@ -1,8 +1,0 @@
-{
-  "id": "scenario_b8a80f00",
-  "num_connections": 500,
-  "header_interval": 10,
-  "attacker": "h2",
-  "target_server": "java",
-  "duration": 10
-}

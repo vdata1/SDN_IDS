@@ -1,8 +1,0 @@
-{
-    "scenario_id": "scenario_34c05601",
-    "attacker": "h2",
-    "target_server": "java",
-    "status": "completed",
-    "total_duration_s": 31,
-    "metrics_collected": true
-}
