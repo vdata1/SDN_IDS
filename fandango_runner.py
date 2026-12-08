@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 import os
 import json
 import subprocess
@@ -55,7 +53,8 @@ def run_fandango_and_process():
                 saved_path = save_scenario_to_json(validated_data, out_path)
                 print(f"[+] Successfully generated and validated: {saved_path}")
                 saved_count += 1
-            except AssertionError as e:
+            except (AssertionError, ValueError) as e:
+
                 print(f"[!] Scenario rejected by validation: {e} (raw data: {raw_data})")
 
         print(f"[*] Done: {saved_count}/{len(raw_scenarios)} scenarios saved.")

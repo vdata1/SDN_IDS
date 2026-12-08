@@ -1,17 +1,16 @@
-#!/usr/bin/env python3
-
 import os
 import csv
 import time
 import random
 import datetime
 import argparse
+import uuid
 
 from mininet.log import setLogLevel, info
 
 from mininet_topology import build_topology, teardown_topology
 from servers import SERVERS, SERVER_TO_HOST, start_server, stop_server
-from traffic import start_slowhttptest_attack, stop_slowhttptest_attack, validate_scenario
+from traffic import start_attack, stop_attack, validate_scenario
 from metrics import collect_sample
 
 CSV_FILE = "unified_results.csv"
@@ -28,20 +27,10 @@ FIELDNAMES = ["experiment_id", "server_type", "timestamp", "attack",
               "service_up", "response_time_ms", "loss_pct",
               "throughput_Bps", "cpu_pct", "memory_kb"]
 
-
 def run_single_trial(server_type, attack, experiment_id):
-    """
-    One fully independent trial: fresh Mininet topology built, one
-    condition measured (baseline OR attack), topology torn down.
-    attack=False  -> identical to a plain baseline trial.
-    attack=True   -> starts a real slowhttptest attack against the
-                     victim, lets it run for ATTACK_SETTLE_S seconds so
-                     it has actually saturated the server, then takes
-                     the SAME kind of single snapshot measurement as a
-                     baseline trial (so the two conditions are directly
-                     comparable row-by-row, not different data shapes).
-    """
-    net, hosts = build_topology()
+
+    trial_dpid = format(uuid.uuid4().int & 0xFFFFFFFFFFFF, '016x')
+    net, hosts = build_topology(dpid=trial_dpid)
     attack_pid = None
     victim_pid = None
 
@@ -58,15 +47,16 @@ def run_single_trial(server_type, attack, experiment_id):
         if attack:
             scenario = {
                 "id": f"interleaved_{experiment_id:04d}",
+                "attack_type": "slowloris",
                 "num_connections": ATTACK_NUM_CONNECTIONS,
                 "header_interval": ATTACK_HEADER_INTERVAL,
                 "duration": ATTACK_DURATION,
                 "attacker": ATTACKER_HOST,
                 "target_server": server_type,
             }
-            info(f"[*] Launching slowhttptest attack from {ATTACKER_HOST} "
+            info(f"[*] Launching slowloris attack from {ATTACKER_HOST} "
                  f"(c={ATTACK_NUM_CONNECTIONS}) against {victim_host_name}...\n")
-            attack_pid = start_slowhttptest_attack(attacker_host, victim_host.IP(), port, scenario)
+            attack_pid = start_attack(attacker_host, victim_host.IP(), port, scenario)
             info(f"[*] Letting attack saturate for {ATTACK_SETTLE_S}s before sampling...\n")
             time.sleep(ATTACK_SETTLE_S)
 
@@ -82,24 +72,12 @@ def run_single_trial(server_type, attack, experiment_id):
         }
     finally:
         if attack_pid:
-            stop_slowhttptest_attack(hosts[ATTACKER_HOST], attack_pid)
+            stop_attack(hosts[ATTACKER_HOST], attack_pid, attack_type="slowloris")
         if victim_pid:
             stop_server(hosts[SERVER_TO_HOST[server_type]], victim_pid, server_type=server_type)
         teardown_topology(net)
 
-
 def build_trial_plan(num_runs_per_condition, seed):
-    """
-    Every (server_type, attack True/False, repetition) combination,
-    fully shuffled together. This is the interleaving: a 'python
-    baseline' trial might run right after a 'java attack' trial, which
-    might be followed by a 'php baseline' trial, etc. No block of
-    all-baseline-then-all-attack, and no block of all-of-one-server-
-    type-then-the-next. Any environment drift over the course of the
-    whole session therefore affects baseline and attack trials (and
-    all three server types) roughly equally instead of systematically
-    favoring/penalizing whichever condition happens to run first/last.
-    """
     plan = []
     for server_type in SERVERS:
         for attack in (False, True):
@@ -107,7 +85,6 @@ def build_trial_plan(num_runs_per_condition, seed):
                 plan.append((server_type, attack, rep))
     random.Random(seed).shuffle(plan)
     return plan
-
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(

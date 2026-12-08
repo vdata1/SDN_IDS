@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 import os
 import sys
 import json
@@ -9,7 +7,7 @@ from mininet.net import Mininet
 from mininet.node import OVSSwitch, RemoteController
 from mininet.log import setLogLevel, info
 
-from traffic import start_slowhttptest_attack, stop_slowhttptest_attack, validate_scenario
+from traffic import start_attack, stop_attack, validate_scenario
 from servers import SERVERS, TOPOLOGY_IPS, SERVER_TO_HOST, start_server, stop_server
 from metrics import collect_sample
 
@@ -46,7 +44,7 @@ def run_experiment(scenario_path):
     attack_pids = {}
 
     try:
-        info("[*] Configuring network topology (2 attackers, 1 legit client, 3 victim servers)...\n")
+        info("[*] Configuring network topology (2 attackers, 1 legit client, 6 victim servers)...\n")
         net.addController('c0', controller=RemoteController, ip='127.0.0.1', port=6653)
         s1 = net.addSwitch('s1', protocols='OpenFlow13')
 
@@ -80,11 +78,12 @@ def run_experiment(scenario_path):
         legit_pid = h_legit.cmd("pgrep -f 'ping -i 1'").strip().split('\n')[0]
 
         duration = scenario["duration"]
+        attack_type = scenario.get("attack_type", "slowloris")
         for name, h_attacker in h_attackers.items():
-            info(f"[*] Launching slowhttptest attack from {name} (Duration: {duration}s)...\n")
-            attack_pids[name] = start_slowhttptest_attack(
+            info(f"[*] Launching {attack_type} attack from {name} (Duration: {duration}s)...\n")
+            attack_pids[name] = start_attack(
                 h_attacker, h_victim.IP(), target_port, scenario,
-                log_prefix=os.path.join(output_dir, f"slowhttptest_attack_{name}")
+                log_prefix=os.path.join(output_dir, f"{attack_type}_attack_{name}")
             )
 
         metrics_csv_path = os.path.join(output_dir, "metrics.csv")
@@ -126,7 +125,7 @@ def run_experiment(scenario_path):
     finally:
         for name, pid in attack_pids.items():
             if pid:
-                stop_slowhttptest_attack(hosts[name], pid)
+                stop_attack(hosts[name], pid, attack_type=scenario.get("attack_type", "slowloris"))
         if victim_pid:
             stop_server(h_victim, victim_pid, server_type=target_server)
         if legit_pid:

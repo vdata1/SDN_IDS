@@ -1,8 +1,9 @@
-#!/usr/bin/env python3
-
 JAVA_JAR_PATH = "/home/kali/vulnerable-java-server/target/vulnerable-server-1.0-SNAPSHOT.jar"
 PHP_ENTRY_FILE = "/home/kali/server.php"
 PYTHON_SERVER_SCRIPT = "/home/kali/httpserver.py"
+NODEJS_SERVER_SCRIPT = "/home/kali/vulnerable_server_nodejs.js"
+DENO_SERVER_SCRIPT = "/home/kali/vulnerable_server_deno.js"
+BUN_SERVER_SCRIPT = "/home/kali/vulnerable_server_bun.js"
 
 SERVERS = {
     "python": {
@@ -20,6 +21,24 @@ SERVERS = {
         "start_cmd": f"java -jar {JAVA_JAR_PATH} {{port}}",
         "pgrep_pattern": "vulnerable-server",
     },
+    "nodejs": {
+        "port": 8080,
+
+        "start_cmd": f"node {NODEJS_SERVER_SCRIPT}",
+        "pgrep_pattern": "vulnerable_server_nodejs.js",
+    },
+    "deno": {
+        "port": 8080,
+
+        "start_cmd": f"deno run --allow-net {DENO_SERVER_SCRIPT}",
+        "pgrep_pattern": "vulnerable_server_deno.js",
+    },
+    "bun": {
+        "port": 8080,
+
+        "start_cmd": f"bun run {BUN_SERVER_SCRIPT}",
+        "pgrep_pattern": "vulnerable_server_bun.js",
+    },
 }
 
 TOPOLOGY_IPS = {
@@ -29,14 +48,19 @@ TOPOLOGY_IPS = {
     "h4": "10.0.0.4",
     "h5": "10.0.0.5",
     "h6": "10.0.0.6",
+    "h7": "10.0.0.7",
+    "h8": "10.0.0.8",
+    "h9": "10.0.0.9",
 }
 
 SERVER_TO_HOST = {
     "python": "h4",
     "php": "h5",
     "java": "h6",
+    "nodejs": "h7",
+    "deno": "h8",
+    "bun": "h9",
 }
-
 
 def start_server(host, server_type, max_wait=10, poll_interval=0.5):
     import time
@@ -75,7 +99,6 @@ def start_server(host, server_type, max_wait=10, poll_interval=0.5):
             f"{max_wait}s. Last log lines:\n{log}"
         )
     return pid, port
-
 
 def stop_server(host, pid, max_wait=5, poll_interval=0.3, server_type=None):
     import time

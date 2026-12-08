@@ -1,7 +1,7 @@
-#!/usr/bin/env python3
-
+import os
 import time
 
+CLK_TCK = os.sysconf("SC_CLK_TCK")
 
 def check_service(client_host, victim_ip, port, path="/", timeout=5, debug=False):
     curl_out = client_host.cmd(
@@ -21,7 +21,6 @@ def check_service(client_host, victim_ip, port, path="/", timeout=5, debug=False
             print(f"[DEBUG check_service] failed to parse curl output: {e}")
     return False, 0.0
 
-
 def measure_loss(client_host, victim_ip, count=3):
     ping_out = client_host.cmd(f'ping -c {count} -W 1 {victim_ip}')
     loss = 100.0
@@ -35,49 +34,59 @@ def measure_loss(client_host, victim_ip, count=3):
                         pass
     return loss
 
+def measure_throughput(client_host, victim_ip, port, path="/", samples=3, timeout=5):
+    speeds = []
+    for _ in range(max(1, samples)):
+        curl_out = client_host.cmd(
+            f'curl -o /dev/null -s -w "%{{size_download}},%{{time_total}}" '
+            f'--max-time {timeout} http://{victim_ip}:{port}{path}'
+        )
+        try:
+            size_str, time_str = curl_out.strip().split(',')
+            size = float(size_str)
+            t = float(time_str)
+            if t > 0:
+                speeds.append(size / t)
+        except (ValueError, IndexError):
+            continue
 
-def measure_throughput(client_host, victim_ip, port, path="/"):
-    curl_out = client_host.cmd(
-        f'curl -o /dev/null -s -w "%{{speed_download}}" '
-        f'--max-time 5 http://{victim_ip}:{port}{path}'
-    )
-    try:
-        return float(curl_out.strip())
-    except ValueError:
+    if not speeds:
         return 0.0
 
+    speeds.sort()
+    n = len(speeds)
+    mid = n // 2
+    median = speeds[mid] if n % 2 == 1 else (speeds[mid - 1] + speeds[mid]) / 2.0
+    return median
 
-def measure_resource_usage_ps(victim_host, pid):
-    """
-    قياس استهلاك المعالج والذاكرة بدقة مباشرة باستخدام أمر ps من النظام.
-    هذه الطريقة تحل نهائياً مشكلة القيمة صفر (0.0).
-    """
+def _read_proc_cpu_ticks(victim_host, pid):
+    out = victim_host.cmd(f"cat /proc/{pid}/stat 2>/dev/null").strip()
+    if not out:
+        return None
+    try:
+        after_comm = out.rsplit(')', 1)[1].split()
+        utime = int(after_comm[11])
+        stime = int(after_comm[12])
+    except (IndexError, ValueError):
+        return None
+    return utime + stime
+
+def measure_resource_usage(victim_host, pid, interval=1.0):
     if not pid:
         return 0.0, 0.0
 
-    # استعلام المعالج والذاكرة للـ PID المحدد وتوابعه (Children) لضمان شمولية Java و Python و PHP
-    out = victim_host.cmd(f'ps -o %cpu=,%mem= --pid {pid} 2>/dev/null').strip()
-    if not out:
-        # إذا لم يُعثر على العملية بشكل مباشر، نبحث عن العمليات الفرعية التابعة لها
-        out = victim_host.cmd(f'ps --ppid {pid} -o %cpu=,%mem= 2>/dev/null').strip()
+    ticks_before = _read_proc_cpu_ticks(victim_host, pid)
+    t0 = time.time()
+    time.sleep(max(0.1, interval))
+    ticks_after = _read_proc_cpu_ticks(victim_host, pid)
+    elapsed = time.time() - t0
 
     cpu_pct = 0.0
+    if ticks_before is not None and ticks_after is not None and elapsed > 0:
+        delta_ticks = max(0, ticks_after - ticks_before)
+        cpu_pct = round((delta_ticks / CLK_TCK) / elapsed * 100.0, 2)
+
     mem_kb = 0.0
-
-    try:
-        if out:
-            # قد يعود بأكثر من سطر إذا كان هناك عمليات فرعية، نجمعهم أو نأخذ الأول
-            lines = out.split('\n')
-            total_cpu = 0.0
-            for line in lines:
-                parts = line.strip().split()
-                if len(parts) >= 1:
-                    total_cpu += float(parts[0])
-            cpu_pct = round(total_cpu, 2)
-    except (ValueError, IndexError):
-        cpu_pct = 0.0
-
-    # قراءة الذاكرة بدقة من ملف الـ status للعملية
     status_out = victim_host.cmd(f'grep VmRSS /proc/{pid}/status 2>/dev/null').strip()
     if status_out:
         try:
@@ -87,17 +96,12 @@ def measure_resource_usage_ps(victim_host, pid):
 
     return cpu_pct, mem_kb
 
-
-def collect_sample(client_host, victim_host, victim_ip, port, victim_pid, path="/", debug=False):
-    # 1. قياس جودة الخدمة ووقت الاستجابة ومعدل النقل
+def collect_sample(client_host, victim_host, victim_ip, port, victim_pid,
+                    path="/", cpu_window_s=1.0, throughput_samples=3, debug=False):
     service_up, response_time_ms = check_service(client_host, victim_ip, port, path, debug=debug)
-    throughput_Bps = measure_throughput(client_host, victim_ip, port, path)
-    
-    # 2. قياس الموارد (CPU & Memory) مباشرة وبدقة
-    cpu_pct, memory_kb = measure_resource_usage_ps(victim_host, victim_pid)
-    
-    # 3. قياس فقدان الحزم
+    throughput_Bps = measure_throughput(client_host, victim_ip, port, path, samples=throughput_samples)
     loss_pct = measure_loss(client_host, victim_ip)
+    cpu_pct, memory_kb = measure_resource_usage(victim_host, victim_pid, interval=cpu_window_s)
 
     return {
         "service_up": int(service_up),
