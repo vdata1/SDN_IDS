@@ -1,0 +1,8 @@
+{
+  "attempted": 6000,
+  "connected": 6000,
+  "closed_by_server": 0,
+  "send_errors": 0,
+  "connect_success_rate_pct": 100.0,
+  "timestamp": "2026-12-02T23:50:46"
+}
