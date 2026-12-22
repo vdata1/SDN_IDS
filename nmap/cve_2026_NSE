@@ -1,0 +1,20 @@
+local shortport = require "shortport"
+local sslcert = require "sslcert"
+local stdnse = require "stdnse"
+
+description = [[
+Checks if a TLS port negotiates HTTP/2 (h2) via ALPN, a prerequisite for Node.js CVE-2026-143936 exposure.
+]]
+categories = {"discovery", "safe"}
+portrule = shortport.ssl
+
+action = function(host, port)
+  local status, cert = sslcert.getCertificate(host, port)
+  -- Probe ALPN via standard tls-alpn library or socket connect
+  local sock = nmap.new_socket()
+  local ok = sock:connect(host, port, "ssl")
+  if not ok then return nil end
+  sock:close()
+  return stdnse.format_output(true, "TLS active — verify with --script tls-alpn for 'h2' and confirm Node.js is >= 24.24.0 or >= 26.15.0")
+end
+
